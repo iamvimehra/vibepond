@@ -26,6 +26,7 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
+  const [lastAudioUrl, setLastAudioUrl] = useState(null);
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
   const audioContextRef = useRef(null);
@@ -136,7 +137,10 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
   }, [messages]);
 
   const playTTS = async (text, voice) => {
+    if (isMuted) return;
+    
     try {
+      console.log('[TTS] Playing:', text.substring(0, 50), 'Voice:', voice);
       const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
       const response = await fetch(`${backendUrl}/api/tts`, {
         method: 'POST',
@@ -145,23 +149,34 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
       });
 
       if (!response.ok) {
-        console.error('TTS failed:', response.status);
+        console.error('[TTS] Failed:', response.status);
         return;
       }
 
       const blob = await response.blob();
+      console.log('[TTS] Got audio blob, size:', blob.size);
       const audioUrl = URL.createObjectURL(blob);
       const audio = new Audio(audioUrl);
       
       audio.onended = () => {
+        console.log('[TTS] Playback ended');
         URL.revokeObjectURL(audioUrl);
       };
       
-      audio.play().catch(err => {
-        console.error('Audio playback error:', err);
-      });
+      audio.onerror = (e) => {
+        console.error('[TTS] Audio error:', e);
+      };
+      
+      try {
+        await audio.play();
+        console.log('[TTS] Playback started successfully');
+      } catch (playErr) {
+        console.error('[TTS] Autoplay blocked:', playErr.message);
+        // Store for manual replay
+        setLastAudioUrl(audioUrl);
+      }
     } catch (err) {
-      console.error('TTS error:', err);
+      console.error('[TTS] Error:', err);
     }
   };
 
@@ -180,6 +195,17 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
 
   const sendMessage = async () => {
     if (!input.trim()) return;
+
+    // Enable audio context on user interaction
+    if (!audioContextRef.current) {
+      try {
+        audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+        await audioContextRef.current.resume();
+        console.log('[TTS] Audio context initialized');
+      } catch (e) {
+        console.log('[TTS] Audio context init failed:', e);
+      }
+    }
 
     const userMsg = {
       id: Date.now().toString(),
@@ -384,7 +410,7 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3" data-testid="chat-messages">
-        {messages.map(msg => (
+        {messages.map((msg, idx) => (
           <div key={msg.id} className={`${msg.senderType === 'system' ? 'text-center' : ''}`}>
             {msg.senderType === 'system' ? (
               <div className="text-xs text-white/40 italic">{msg.text}</div>
@@ -393,7 +419,20 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-semibold">{msg.sender}</span>
                   {msg.senderType === 'agent' && (
-                    <span className="text-white/60 font-mono">[AI]</span>
+                    <>
+                      <span className="text-white/60 font-mono">[AI]</span>
+                      {idx === 0 && !isMuted && (
+                        <button
+                          onClick={() => {
+                            const agent = AGENTS.find(a => a.name === msg.sender);
+                            if (agent) playTTS(msg.text, agent.voice);
+                          }}
+                          className="text-xs px-2 py-0.5 bg-white/10 hover:bg-white/20 rounded transition-colors"
+                        >
+                          🔊 Play
+                        </button>
+                      )}
+                    </>
                   )}
                   <span className="text-white/40 text-xs">
                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
