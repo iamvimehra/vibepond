@@ -75,11 +75,13 @@ async def chat_with_agent(request: ChatRequest):
             {"role": "system", "content": system_prompt}
         ] + request.messages
         
+        api_key = os.getenv('OPENAI_API_KEY') or os.getenv('EMERGENT_LLM_KEY')
+        
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 "https://api.openai.com/v1/chat/completions",
                 headers={
-                    "Authorization": f"Bearer {os.getenv('EMERGENT_LLM_KEY')}",
+                    "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json"
                 },
                 json={
@@ -103,11 +105,13 @@ async def chat_with_agent(request: ChatRequest):
 @app.post("/api/tts")
 async def text_to_speech(request: TTSRequest):
     try:
+        api_key = os.getenv('OPENAI_API_KEY') or os.getenv('EMERGENT_LLM_KEY')
+        
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 "https://api.openai.com/v1/audio/speech",
                 headers={
-                    "Authorization": f"Bearer {os.getenv('EMERGENT_LLM_KEY')}",
+                    "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json"
                 },
                 json={
