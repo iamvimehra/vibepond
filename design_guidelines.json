@@ -1,0 +1,100 @@
+{
+  "theme": "dark",
+  "archetype": "Archetype 7: Electric & Neon + Archetype 4: Swiss & High-Contrast",
+  "design_concept": "Spatial Command Center",
+  "typography": {
+    "headings": "Outfit, sans-serif",
+    "body": "Outfit, sans-serif",
+    "mono": "JetBrains Mono, monospace",
+    "instructions": "Use Outfit for primary UI elements like the Title and Name Entry. Use JetBrains Mono for the live transcription, user names over avatars, and the live people counter. Headings should have tight tracking (tracking-tighter) and bold weights."
+  },
+  "colors": {
+    "background": "#0f0f0f",
+    "surface": "#1a1a1a",
+    "surface_glass": "rgba(0, 0, 0, 0.6)",
+    "text_primary": "#FFFFFF",
+    "text_secondary": "#A1A1AA",
+    "rooms": {
+      "Pitch": "#3B82F6",
+      "Engineering": "#10B981",
+      "Design": "#F59E0B",
+      "Emergent": "#8B5CF6"
+    },
+    "avatar_presets": [
+      "#EF4444", "#F97316", "#EAB308", "#22C55E", 
+      "#06B6D4", "#3B82F6", "#A855F7", "#EC4899"
+    ],
+    "instructions": "Use #0f0f0f for the primary app background and login modal. The 3D floor is #1a1a1a. Ensure high contrast for glowing elements (rooms/avatars). Do not use pure #000000."
+  },
+  "layout_spacing": {
+    "system": "Tailwind standard scale with generous padding (p-6, p-8) for modals. Use gap-8 or gap-12 for spacing in forms.",
+    "bento_grid": "Used for the Avatar color selection inside the modal: grid-cols-4 gap-4.",
+    "overlays": "All floating UI elements over the 3D canvas must use absolute positioning with high z-index (z-50). Elements should float 24px-32px from edges."
+  },
+  "surfaces_and_micro_themes": {
+    "glassmorphism": "Used for the Live People Counter, Mic Button, and Live Transcription panel. Requires backdrop-blur-xl, bg-black/60, and a 1px border-white/10 to stand out over the 3D canvas.",
+    "buttons": "Primary CTA uses pure white or a selected neon color background with black text. Flat solid appearance, no gradients. Subtle hover lifts (-translate-y-1) and shadow-lg.",
+    "inputs": "Terminal style: dark background, border-b-2 border-white/30 focus:border-white, or a sharp 1px full border (border-white/20). No soft radii (rounded-sm or rounded-none)."
+  },
+  "motion_and_interactions": {
+    "avatar_movement": "Requires smooth interpolation (lerping) in the React Three Fiber useFrame loop to prevent jank.",
+    "glow_effects": "Active mic button pulses with a ring-offset-black and colored shadow. Room zones on the 3D canvas should use a mesh with an emissive material to glow faintly.",
+    "transitions": "Name Entry modal should fade out smoothly upon entering the world (opacity/transform). UI floating panels should slide up slightly on appearance."
+  },
+  "media": {
+    "images": {
+      "login_background": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/30982453-767b-45b5-b8d7-95e6d0fa830f/images/128126487637a5ac48f78a20e4d8adba7b5be50b87543224e9468b095a6cfc24.png",
+        "category": "background",
+        "description": "Abstract 3D spatial UI background for the name entry modal. Place it behind a heavy bg-[#0f0f0f]/80 overlay to retain text readability while keeping texture."
+      }
+    }
+  },
+  "components": {
+    "NameEntryModal": {
+      "type": "custom",
+      "description": "Full-screen fixed overlay. Background uses login_background image overlaid with bg-[#0f0f0f]/80. The form is a centered bento card (border border-white/10, bg-black/60 backdrop-blur-xl, p-12). Contains a large Outfit heading 'Vibepond', a clean text input with large text (text-3xl), a grid of 8 color circles (ring-2 ring-white ring-offset-4 ring-offset-black when active), and a full-width 'Enter World' CTA button."
+    },
+    "WorldCanvas": {
+      "type": "custom",
+      "description": "React Three Fiber Canvas filling the screen. Floor mesh is a plane at z=0 with color #1a1a1a and a subtle GridHelper (drei) over it. Use a fixed top-down PerspectiveCamera or OrthographicCamera."
+    },
+    "RoomZones": {
+      "type": "custom",
+      "description": "4 flat rectangles on the floor. Materials should be MeshStandardMaterial with the respective color and a moderate emissive intensity so they glow like neon borders or filled zones. Add text labels (Text from @react-three/drei) floating slightly above them."
+    },
+    "Avatars": {
+      "type": "custom",
+      "description": "CylinderGeometry (like a coin on the floor) representing users. Colored with the selected preset. Float an HTML component or Text component above them with the user's name."
+    },
+    "LiveCounter": {
+      "type": "custom",
+      "description": "Floating pill top-center. Glassmorphism style. Shows a green pulsing dot + 'X people in the world'."
+    },
+    "RoomToast": {
+      "type": "custom",
+      "description": "Floating pill bottom-center (above transcription). Appears when entering a room zone. Border color matches the room color. Fade in/out transition."
+    },
+    "VoiceControls": {
+      "type": "custom",
+      "description": "Floating circular Mic FAB bottom-right. When active, it glows red (shadow-[0_0_15px_rgba(239,68,68,0.8)]). When inactive, it's a glassmorphism button."
+    },
+    "TranscriptionBar": {
+      "type": "custom",
+      "description": "Floating wide bar at bottom center. Only visible when there's active speech or recent transcription. Uses JetBrains Mono for text. Glassmorphism background."
+    }
+  },
+  "accessibility": {
+    "contrast": "All text over glassmorphism must be pure white or high-contrast to ensure it is readable over varying 3D background colors.",
+    "testing": "All interactive and key informational elements MUST include a data-testid attribute to facilitate robust automated testing."
+  },
+  "instructions_to_main_agent": [
+    "You must install '@react-three/fiber' and '@react-three/drei' for the 3D canvas functionality.",
+    "You must install 'colyseus.js' on the client and set up a basic Colyseus server for real-time multiplayer presence.",
+    "Avatar movement logic MUST be clamped within the floor bounds, calculating collision or boundaries manually in the R3F game loop (useFrame).",
+    "Avatar movement must use WASD and Arrow keys. Attach keydown/keyup listeners.",
+    "Room detection logic should be calculated based on 2D coordinates (x, z) intersecting with the predefined rectangular boundaries of the 4 rooms.",
+    "The mic button should interface with the Web Audio API or MediaRecorder to capture chunks, then send them to a backend route that proxies OpenAI Whisper API. (Provide a mocked backend route if necessary, but build the UI to support it).",
+    "Use Phosphor Icons, Lucide React, or Radix UI Icons for UI elements (Mic, User, etc). Add `yarn add lucide-react` if not already installed."
+  ]
+}
