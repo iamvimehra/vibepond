@@ -33,93 +33,103 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
   const zoneAgent = AGENTS.find(a => a.zone === zone);
 
   useEffect(() => {
-    if (!hasInitialized) {
-      if (room) {
-        room.send('zone_enter', { zone });
+    if (hasInitialized) return;
 
-        const zoneState = room.state.zones?.get(zone);
-        if (zoneState) {
-          const msgs = Array.from(zoneState.messages || []).slice(-20);
-          setMessages(msgs.map(m => ({
-            id: m.id,
-            sender: m.sender,
-            senderType: m.senderType,
-            text: m.text,
-            timestamp: m.timestamp
-          })));
+    if (room) {
+      room.send('zone_enter', { zone });
 
-          const agents = Array.from(zoneState.agents || []);
-          setActiveAgents(agents);
+      const zoneState = room.state.zones?.get(zone);
+      if (zoneState) {
+        const msgs = Array.from(zoneState.messages || []).slice(-20);
+        setMessages(msgs.map(m => ({
+          id: m.id,
+          sender: m.sender,
+          senderType: m.senderType,
+          text: m.text,
+          timestamp: m.timestamp
+        })));
+
+        const agents = Array.from(zoneState.agents || []);
+        setActiveAgents(agents);
+        
+        if (agents.length > 0) {
+          setLastActiveAgent(agents[0]);
         }
       }
-
-      if (zoneAgent && !activeAgents.includes(zoneAgent.id)) {
-        setTimeout(() => {
-          if (room) {
-            room.send('agent_join', { 
-              zone, 
-              agentId: zoneAgent.id,
-              agentName: zoneAgent.name,
-              accent: zoneAgent.accent
-            });
-          }
-          setActiveAgents(prev => [...prev, zoneAgent.id]);
-          setLastActiveAgent(zoneAgent.id);
-
-          const openingMsg = {
-            id: Date.now().toString(),
-            sender: zoneAgent.name,
-            senderType: 'agent',
-            text: OPENING_MESSAGES[zone] || 'Hello!',
-            timestamp: Date.now()
-          };
-          setMessages(prev => [...prev, openingMsg]);
-
-          if (!isMuted) {
-            playTTS(openingMsg.text, zoneAgent.voice);
-          }
-        }, 1000);
-      }
-
-      const handleChatMessage = (data) => {
-        if (data.zone === zone) {
-          setMessages(prev => [...prev, data.message]);
-          if (data.message.senderType === 'agent' && !isMuted) {
-            const agent = AGENTS.find(a => a.name === data.message.sender);
-            if (agent) {
-              playTTS(data.message.text, agent.voice);
-            }
-          }
-        }
-      };
-
-      const handleAgentJoin = (data) => {
-        if (data.zone === zone) {
-          setActiveAgents(prev => prev.includes(data.agentId) ? prev : [...prev, data.agentId]);
-        }
-      };
-
-      const handleAgentLeave = (data) => {
-        if (data.zone === zone) {
-          setActiveAgents(prev => prev.filter(id => id !== data.agentId));
-        }
-      };
-
-      if (room) {
-        room.onMessage('chat_message', handleChatMessage);
-        room.onMessage('agent_join', handleAgentJoin);
-        room.onMessage('agent_leave', handleAgentLeave);
-      }
-
-      setHasInitialized(true);
     }
+
+    const handleChatMessage = (data) => {
+      if (data.zone === zone) {
+        setMessages(prev => [...prev, data.message]);
+        if (data.message.senderType === 'agent' && !isMuted) {
+          const agent = AGENTS.find(a => a.name === data.message.sender);
+          if (agent) {
+            playTTS(data.message.text, agent.voice);
+          }
+        }
+      }
+    };
+
+    const handleAgentJoin = (data) => {
+      if (data.zone === zone) {
+        setActiveAgents(prev => prev.includes(data.agentId) ? prev : [...prev, data.agentId]);
+      }
+    };
+
+    const handleAgentLeave = (data) => {
+      if (data.zone === zone) {
+        setActiveAgents(prev => prev.filter(id => id !== data.agentId));
+      }
+    };
+
+    if (room) {
+      room.onMessage('chat_message', handleChatMessage);
+      room.onMessage('agent_join', handleAgentJoin);
+      room.onMessage('agent_leave', handleAgentLeave);
+    }
+
+    setHasInitialized(true);
+
+    setTimeout(() => {
+      if (zoneAgent) {
+        setActiveAgents(prev => {
+          if (!prev.includes(zoneAgent.id)) {
+            if (room) {
+              room.send('agent_join', { 
+                zone, 
+                agentId: zoneAgent.id,
+                agentName: zoneAgent.name,
+                accent: zoneAgent.accent
+              });
+            }
+            
+            const openingMsg = {
+              id: Date.now().toString(),
+              sender: zoneAgent.name,
+              senderType: 'agent',
+              text: OPENING_MESSAGES[zone] || 'Hello!',
+              timestamp: Date.now()
+            };
+            setMessages(prevMsgs => [...prevMsgs, openingMsg]);
+            setLastActiveAgent(zoneAgent.id);
+
+            if (!isMuted) {
+              playTTS(openingMsg.text, zoneAgent.voice);
+            }
+
+            return [...prev, zoneAgent.id];
+          }
+          return prev;
+        });
+      }
+    }, 1000);
 
     return () => {
       if (room) {
         room.send('zone_leave', { zone });
       }
     };
-  }, [zone, room, hasInitialized]);
+  }, [zone, room, hasInitialized, zoneAgent, isMuted]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -134,20 +144,22 @@ const ChatPanel = ({ zone, room, userName, onClose }) => {
         body: JSON.stringify({ text, voice })
       });
 
-      if (!response.ok) return;
-
-      const data = await response.json();
-      const audioData = new Uint8Array(data.audio.match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
-      
-      if (!audioContextRef.current) {
-        audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      if (!response.ok) {
+        console.error('TTS failed:', response.status);
+        return;
       }
+
+      const blob = await response.blob();
+      const audioUrl = URL.createObjectURL(blob);
+      const audio = new Audio(audioUrl);
       
-      const audioBuffer = await audioContextRef.current.decodeAudioData(audioData.buffer);
-      const source = audioContextRef.current.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(audioContextRef.current.destination);
-      source.start(0);
+      audio.onended = () => {
+        URL.revokeObjectURL(audioUrl);
+      };
+      
+      audio.play().catch(err => {
+        console.error('Audio playback error:', err);
+      });
     } catch (err) {
       console.error('TTS error:', err);
     }

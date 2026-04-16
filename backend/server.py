@@ -1,5 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 from dotenv import load_dotenv
 import os
@@ -120,7 +121,7 @@ async def text_to_speech(request: TTSRequest):
             if response.status_code != 200:
                 raise HTTPException(status_code=response.status_code, detail=response.text)
             
-            return {"audio": response.content.hex()}
+            return Response(content=response.content, media_type="audio/mpeg")
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
