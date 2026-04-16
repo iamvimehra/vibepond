@@ -3,6 +3,7 @@ import * as Colyseus from 'colyseus.js';
 import LiveCounter from './LiveCounter';
 import RoomToast from './RoomToast';
 import VoiceControls from './VoiceControls';
+import ChatPanel from './ChatPanel';
 
 const ROOMS = [
   { name: 'Pitch', color: '#3B82F6', x: 100, y: 100, width: 200, height: 150 },
@@ -17,6 +18,7 @@ const WorldCanvas2D = ({ userName, userColor }) => {
   const [players, setPlayers] = useState({});
   const [sessionId, setSessionId] = useState(null);
   const [currentRoom, setCurrentRoom] = useState(null);
+  const [openChatZone, setOpenChatZone] = useState(null);
   const positionRef = useRef({ x: 350, y: 300 });
   const keysRef = useRef({});
 
@@ -113,9 +115,13 @@ const WorldCanvas2D = ({ userName, userColor }) => {
         });
 
         if (inRoom && currentRoom !== inRoom.name) {
+          console.log('[Zone] Entering room:', inRoom.name);
           setCurrentRoom(inRoom.name);
+          setOpenChatZone(inRoom.name);
         } else if (!inRoom && currentRoom) {
+          console.log('[Zone] Leaving room:', currentRoom);
           setCurrentRoom(null);
+          setOpenChatZone(null);
         }
       }
 
@@ -205,6 +211,15 @@ const WorldCanvas2D = ({ userName, userColor }) => {
       <LiveCounter count={playerCount} />
       <RoomToast roomName={currentRoom} rooms={ROOMS} />
       <VoiceControls />
+
+      {openChatZone && (
+        <ChatPanel
+          zone={openChatZone}
+          room={room}
+          userName={userName}
+          onClose={() => setOpenChatZone(null)}
+        />
+      )}
     </div>
   );
 };
